@@ -1,4 +1,4 @@
-/* CHRISTMAS. Everything here hangs off html.xmas (christmas/season.js), so outside 1 Dec to 5 Jan none of it applies.
+/* CHRISTMAS. Everything here hangs off html.xmas (christmas/season.js), so outside 15 Dec to 10 Jan none of it applies.
    The winter palette only swaps the site's own colour tokens; every page picks it up from there. */
 html.xmas {
   --xm-snow: #e9f1fb; --xm-snow-2: #a9c1df; --xm-far: #1a3a63; --xm-mid: #122c50; --xm-pine: #0a1c36; --xm-dust: #486f9f;

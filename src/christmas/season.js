@@ -1,5 +1,5 @@
-// The one switch for Christmas. The site is festive from 1 December to 5 January (the visitor's own date) and is its
-// normal self on every other day, with nothing to change or deploy on 6 January. The year is worked out from the date,
+// The one switch for Christmas. The site is festive from 15 December to 10 January (the visitor's own date) and is its
+// normal self on every other day, with nothing to change or deploy on 11 January. The year is worked out from the date,
 // so it comes back by itself next December.
 import { useSyncExternalStore } from 'react';
 
@@ -9,9 +9,9 @@ const listeners = new Set();
 const read = () => {
   const d = new Date();
   const m = d.getMonth(); const day = d.getDate();
-  const on = m === 11 || (m === 0 && day <= 5);
+  const on = (m === 11 && day >= 15) || (m === 0 && day <= 10);
   const year = m === 0 ? d.getFullYear() - 1 : d.getFullYear();
-  // the 12 days: gift 1 opens on 25 December, gift 12 on 5 January
+  // the 12 days: gift 1 opens on 25 December, gift 12 on 5 January (all stay open to the end)
   const gifts = on ? Math.max(0, Math.min(12, Math.floor((new Date(d.getFullYear(), m, day) - new Date(year, 11, 25)) / DAY + 0.5) + 1)) : 0;
   // which words he and the loading screen say (greetings.js); 'boxing' also puts his gloves on (gloves.js)
   const words = !on ? '' : m === 11 && day === 25 ? 'christmas' : m === 11 && day === 26 ? 'boxing' : m === 0 && day === 1 ? 'newyear' : 'season';

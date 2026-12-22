@@ -945,6 +945,12 @@ img.pointer {
   font-size: var(--fs-small);
 }
 
+/* light theme: the page's own dark paragraph colour used to win here, on a footer that is always dark */
+.container.light-mode .footer-available {
+  color: var(--f-text);
+  font-weight: 600;
+}
+
 /* LINK GRID */
 .footer-grid {
   display: grid;

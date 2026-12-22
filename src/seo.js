@@ -43,7 +43,7 @@ export const PAGES = {
     type: 'WebPage',
   },
 };
-// real pages that stay out of Google and the sitemap: the Christmas card only exists from 1 December to 5 January
+// real pages that stay out of Google and the sitemap: the Christmas card only exists from 15 December to 10 January
 export const UNLISTED = {
   '/Card': {
     title: 'A Christmas card for you | Legend.dev',
