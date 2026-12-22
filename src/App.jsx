@@ -42,9 +42,11 @@ function Companion({ pathname, lightMode, preloader }) {
   }, [page, preloader, settled]);
   if (!page || !settled) return null;
   return (
-    <Suspense fallback={null}>
-      <MiniCompanion key={page} page={page} lightMode={lightMode} />
-    </Suspense>
+    <Safe key={page} fallback={null}>
+      <Suspense fallback={null}>
+        <MiniCompanion page={page} lightMode={lightMode} />
+      </Suspense>
+    </Safe>
   );
 }
 import { onProgress } from './loadProgress';

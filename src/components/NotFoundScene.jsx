@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { givePresent, useCharacter, useHat } from './HomeAvatar';
 import { season, useSeason } from '../christmas/season';
 import { today } from '../christmas/moves';
-import { makeBricks, makeDigitSnow, makeSnowField } from '../christmas/chimney';
+import { makeBricks, makeDigitSnow, makeGroundFade } from '../christmas/chimney';
 import { ANIMS, MODELS, onThemeIntent } from './avatarModels';
 import { useLaterClips } from './avatarClipStore';
 import { emptyPose, sampleAction } from './avatarActions';
@@ -176,8 +176,7 @@ const radial = (stops) => canvasTexture(256, (g, n) => {
 });
 
 function Ground({ look }) {
-  const xmas = useSeason().on;
-  const floor = useMemo(() => (xmas ? makeSnowField() : radial([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']])), [xmas]);
+  const floor = useMemo(() => makeGroundFade(), []);
   const blob = useMemo(() => radial([[0, 'rgba(0,0,0,0.85)'], [0.5, 'rgba(0,0,0,0.38)'], [1, 'rgba(0,0,0,0)']]), []);
   const floorMat = useRef(); const rowMat = useRef(); const digitMats = useRef([]);
   useEffect(() => () => { floor.dispose(); blob.dispose(); }, [floor, blob]);

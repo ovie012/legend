@@ -1,4 +1,4 @@
-// The 404 at Christmas: bricks for the 0 (he sits on it like a chimney) and the snow that settled on the digits.
+// The 404: its ground (all year), and at Christmas the bricks for the 0 (he sits on it like a chimney) and the snow on the digits.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -12,9 +12,9 @@ export function makeBricks() {
   return [mat(), mat()];
 }
 
-// the snowy ground: the same soft round fade as the everyday one, but worked out number by number. Safari adds noise to
-// drawn gradients, and on ground this bright it showed as coloured specks.
-export function makeSnowField() {
+// the ground, all year: a soft round fade, worked out number by number. Safari adds noise to drawn gradients, and on
+// ground this bright it showed as coloured specks.
+export function makeGroundFade() {
   const n = 256; const px = new Uint8Array(n * n * 4).fill(255);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const d = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);

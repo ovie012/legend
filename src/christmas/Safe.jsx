@@ -1,12 +1,14 @@
 /* eslint-disable react/prop-types */
-// The safety net round the festive parts that download on their own (snow and tree, the card page, him on the card):
-// if one fails to load or breaks, its fallback shows and the rest of the page carries on.
+// The safety net round the parts that download on their own (him in 3D on Home, in the corner and on the 404, all year;
+// the snow and tree, the card page and him on the card at Christmas): if one fails to load or breaks, its fallback shows
+// and the rest of the page carries on. onFail tells the page.
 import { Component } from 'react';
 import { Link } from 'react-router-dom';
 
 export default class Safe extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail?.(); }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 

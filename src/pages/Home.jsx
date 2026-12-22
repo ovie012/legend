@@ -24,6 +24,7 @@ import stillDark from '../assets/3d/still/legend-still-dark.webp';
 import { useSeason } from '../christmas/season';
 import { Drift, Hills } from '../christmas/Scenery';
 import Gifts from '../christmas/Gifts';
+import Safe from '../christmas/Safe';
 import xmasStillLight from '../christmas/still-light.webp';
 import xmasStillDark from '../christmas/still-dark.webp';
 const HomeScene = lazy(() => import('../components/HomeScene'));
@@ -385,6 +386,8 @@ function Home() {
   const year = new Date().getFullYear();
   const page = useRef(null);
   const colors = usePageColors(page, lightMode);
+  const [lost3D, setLost3D] = useState(false);     // his 3D files did not arrive: the still of him instead, as without 3D
+  const show3D = supports3D && !lost3D;
 
   const projectCount = useMemo(
     () => new Set(projectsData.flatMap((group) => group.projects.map((p) => p.link))).size,
@@ -394,13 +397,15 @@ function Home() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="hm-page" ref={page}>
-        {supports3D && (
-          <Suspense fallback={null}>
-            <HomeScene colors={colors} lightMode={lightMode} />
-          </Suspense>
+        {show3D && (
+          <Safe fallback={null} onFail={() => setLost3D(true)}>
+            <Suspense fallback={null}>
+              <HomeScene colors={colors} lightMode={lightMode} />
+            </Suspense>
+          </Safe>
         )}
         {xmas && <div className="xm-hero-hills"><Hills gap={[-50, 860]} /></div>}
-        {supports3D && <AvatarEggs />}
+        {show3D && <AvatarEggs />}
 
         {/* HERO */}
         <section className="hm-hero" data-stage="hero">
@@ -437,7 +442,7 @@ function Home() {
             </motion.div>
           </motion.div>
           {/* browser only: in the pre-rendered HTML (no window) it made every visitor download the still */}
-          {!supports3D && typeof window !== 'undefined' && (
+          {!show3D && typeof window !== 'undefined' && (
             <figure className="hm-hero-fallback">
               <img
                 src={xmas ? (lightMode ? xmasStillLight : xmasStillDark) : (lightMode ? stillLight : stillDark)}

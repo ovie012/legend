@@ -142,8 +142,8 @@ function readStage(stages, mobile) {
   return prev ? { from: resolve(prev.stage, prev.rect), to: resolve(prev.stage, prev.rect), fromName: prev.name, toName: prev.name, t: 0 } : null;
 }
 
-// Christmas: the corner window is taller (his hat) and wider to the left (his waving hand), and the round badge lets the hat stick out of the top
-const hatRoom = () => (season.on ? { up: 1.2, badge: 33, face: 1.04, side: 44 } : { up: 1, badge: 0, face: DOCK_FACE, side: 0 });
+// The corner window reaches further to the left than his badge, for his waving hand. Christmas: it is also taller (his hat), and the round badge lets the hat stick out of the top
+const hatRoom = () => (season.on ? { up: 1.2, badge: 33, face: 1.04, side: 44 } : { up: 1, badge: 0, face: DOCK_FACE, side: 44 });
 
 function roundSprite() {
   const c = document.createElement('canvas');

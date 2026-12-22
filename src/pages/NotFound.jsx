@@ -7,7 +7,15 @@ import { expectTask } from "../loadProgress";
 
 import { useSeason } from "../christmas/season";
 import { Hills } from "../christmas/Scenery";
+import Safe from "../christmas/Safe";
 const NotFoundScene = lazy(() => import("../components/NotFoundScene"));
+
+// without 3D, or when its files do not arrive
+const PLAIN = (
+  <div className="nf-fallback" aria-hidden="true">
+    <span>404</span>
+  </div>
+);
 
 const supports3D = typeof window !== "undefined"
   && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -70,14 +78,12 @@ function NotFound() {
           <div className="nf-glow" aria-hidden="true"></div>
           {xmas && <Hills gap={[-50, 1601]} />}
           {supports3D && colors ? (
-            <Suspense fallback={null}>
-              <NotFoundScene colors={colors} lightMode={lightMode} layout={layout} />
-            </Suspense>
-          ) : (
-            <div className="nf-fallback" aria-hidden="true">
-              <span>404</span>
-            </div>
-          )}
+            <Safe fallback={PLAIN}>
+              <Suspense fallback={null}>
+                <NotFoundScene colors={colors} lightMode={lightMode} layout={layout} />
+              </Suspense>
+            </Safe>
+          ) : PLAIN}
         </div>
 
         <motion.div className="nf-copy" initial="hidden" animate="visible">
