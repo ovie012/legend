@@ -1,6 +1,8 @@
 import React, { useContext } from 'react'
 import { AppContext } from '../AppProvider';
 import Logo3D from './Logo3D';
+import { useSeason } from '../christmas/season';
+import { loaderGreeting } from '../christmas/greetings';
 
 // Ellipse of the brand orbit; the progress arc and the star travel along it.
 const RX = 150;
@@ -8,6 +10,7 @@ const RY = 52;
 
 function Preloader() {
     const { lightMode, loadingPercentage, fadeAway } = useContext(AppContext);
+    const { on: xmas, day, now: year } = useSeason();
     const angle = (loadingPercentage / 100) * Math.PI * 2;
     const star = { x: RX * Math.cos(angle), y: RY * Math.sin(angle) };
 
@@ -22,6 +25,7 @@ function Preloader() {
             aria-valuenow={Math.round(loadingPercentage)}
         >
             <span className="preloader-glow" aria-hidden="true"></span>
+            {xmas && <span className="xm-flakes" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-(i * 0.83) % 9}s`, animationDuration: `${7 + (i % 5)}s`, scale: `${0.5 + (i % 4) * 0.3}` }} />)}</span>}
             <div className="preloader-stage">
                 <svg className="preloader-orbit" viewBox="-170 -70 340 140" aria-hidden="true">
                     <g transform="rotate(-10)">
@@ -43,7 +47,7 @@ function Preloader() {
                 <Logo3D spin="always" className="preloader-logo" />
             </div>
             <p className="preloader-name">Legend<span>.dev</span></p>
-            <p className="preloader-role">AI Engineer · Software Developer</p>
+            <p className="preloader-role">{xmas ? loaderGreeting(day, year) : 'AI Engineer · Software Developer'}</p>
             <p className="preloader-count">{Math.round(loadingPercentage)}%</p>
         </div>
     </>

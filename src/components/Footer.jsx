@@ -16,7 +16,7 @@ const navLinks = [
 
 // Pages that already end with their own call to action get a slim footer: no big "Let's create something" block
 // (owner 2026-11-01, from the audit: one goodbye, not two). Home, Projects and the 404 keep it.
-const SLIM = new Set(['/about', '/contact', '/privacy']);
+const SLIM = new Set(['/about', '/contact', '/privacy', '/card']);
 
 const reveal = {
     hidden: { opacity: 0, y: 40 },

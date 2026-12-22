@@ -7,6 +7,13 @@ import { CLIP_OF, clipReady, loadLaterClips, standIn } from './avatarClipStore';
 import { ACTIONS, emptyPose, sampleAction } from './avatarActions';
 import { SMALL_MODELS, onThemeIntent } from './avatarModels';
 import { AVATAR_RIG as RIG } from './avatarRig';
+import { useSeason } from '../christmas/season';
+import { BadgeLights } from '../christmas/Scenery';
+import { dayPending, swapMove, today } from '../christmas/moves';
+
+// Christmas: his window is a fifth taller, with the extra room above him, so the hat fits (christmas.css .mc)
+const CAMERA = { everyday: { fov: 30, position: [RIG.neck.pivot[0], 0.18, 4.6] }, xmas: { fov: 35.64, position: [RIG.neck.pivot[0], 0.427, 4.6] } };
+const lookAhead = ({ camera }) => camera.lookAt(camera.position.x, camera.position.y, 0);     // Christmas only: the everyday camera keeps its own slight tilt
 
 if (import.meta.hot) import.meta.hot.decline();   // the avatar reloads the page instead of hot-patching
 
@@ -20,10 +27,11 @@ const NOD_AGAIN = 8;
 const CLICK_GESTURES = ['tiltWave', 'laugh', 'wink', 'headTilt', 'nodYes', 'smile', 'shrug'];
 const BODY_CHANNELS = ['headX', 'headY', 'headZ', 'chestX', 'chestY', 'x', 'y', 'ry', 's'];
 const now = () => performance.now() / 1000;
+const hello = () => (today() ? 'greet' : 'tiltWave');      // Christmas Day: a present; Boxing Day: his gloves up
 const durationOf = (name) => CLIP_OF(name)?.duration ?? ACTIONS[name].duration;
 
 // the reaction now playing + the face/head pose sampled from it (what the homepage director does, in small)
-function useMiniDirector() {
+export function useMiniDirector() {   // eslint-disable-line react-refresh/only-export-components
   return useMemo(() => {
     const d = {
       playing: { current: { id: 0, name: null, start: 0, duration: 0 } },
@@ -32,13 +40,15 @@ function useMiniDirector() {
       attention: { current: { el: null } },
       busyUntil: 0,
       // a move still on its way (avatarClipStore.js): a nod now, the move itself as soon as it arrives (within 4 s)
-      play(name) {
+      // asIs: this very move, also on Christmas and Boxing Day (christmas/moves.js)
+      play(name, asIs = false) {
+        if (!asIs) name = swapMove(name, true);
         if (!clipReady(name)) {
           const want = { name, at: now() };
           d.waiting = want;
           loadLaterClips().then(() => {
             if (d.waiting !== want || now() - want.at > 4 || !clipReady(want.name)) return;
-            d.waiting = null; d.play(want.name); d.onLate?.();
+            d.waiting = null; d.play(want.name, true); d.onLate?.();
           });
           name = standIn();
         } else d.waiting = null;
@@ -79,7 +89,7 @@ function Stage({ director, url, visible, pointer, frame, onReady, onFace }) {
   );
 }
 
-function Scene({ director, lightMode, pointer, frame, onReady, onFace }) {
+export function MiniScene({ director, lightMode, pointer, frame, onReady, onFace }) {
   const want = lightMode ? 'light' : 'dark';
   const [mounted, setMounted] = useState({ [want]: true });
   const [shown, setShown] = useState(want);
@@ -109,6 +119,7 @@ export default function MiniCompanion({ page, lightMode }) {
   const pointer = useRef({ x: 0, y: 0, time: -10 });
   const [ready, setReady] = useState(false);
   const [up, setUp] = useState(false);
+  const xmas = useSeason().on;
   const dockTimer = useRef(0);
   const hovered = useRef(false);
   const nods = useRef({});
@@ -134,11 +145,14 @@ export default function MiniCompanion({ page, lightMode }) {
   useEffect(() => {
     if (!ready) return undefined;
     setUp(true);
-    const t1 = setTimeout(() => {
-      const wave = director.play('tiltWave');
+    let t1 = 0;
+    const arrive = () => {
+      if (dayPending()) { t1 = setTimeout(arrive, 250); return; }
+      const wave = director.play(hello());
       if (page === 'privacy') setTimeout(() => { director.play('glassesOn'); dockLater(); }, wave * 1000);
       else dockLater();
-    }, 600);
+    };
+    t1 = setTimeout(arrive, 600);
     return () => clearTimeout(t1);
   }, [ready]);
 
@@ -183,10 +197,12 @@ export default function MiniCompanion({ page, lightMode }) {
 
   const onClick = () => {
     const pick = CLICK_GESTURES[Math.floor(Math.random() * CLICK_GESTURES.length)];
-    perform(up ? pick : 'tiltWave', up ? 0 : 0.4);
+    perform(up ? pick : hello(), up ? 0 : 0.4);
   };
 
   return (
+    <>
+    {xmas && <span className={`xm-mc-lights ${ready && !up ? 'is-on' : ''}`} aria-hidden="true"><BadgeLights /></span>}
     <button
       type="button"
       ref={button}
@@ -197,11 +213,12 @@ export default function MiniCompanion({ page, lightMode }) {
       onPointerLeave={() => { hovered.current = false; }}
     >
       <span ref={frame} className="mc-stage" aria-hidden="true">
-        <Canvas camera={{ fov: 30, position: [RIG.neck.pivot[0], 0.18, 4.6] }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
-          <Scene director={director} lightMode={lightMode} pointer={pointer} frame={frame} onReady={() => setReady(true)}
+        <Canvas key={xmas ? 'xmas' : 'everyday'} camera={xmas ? CAMERA.xmas : CAMERA.everyday} onCreated={xmas ? lookAhead : undefined} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
+          <MiniScene director={director} lightMode={lightMode} pointer={pointer} frame={frame} onReady={() => setReady(true)}
             onFace={(x, y) => { const s = button.current?.style; if (s) { s.setProperty('--mc-face-x', `${x.toFixed(1)}px`); s.setProperty('--mc-face-y', `${y.toFixed(1)}px`); } }} />
         </Canvas>
       </span>
     </button>
+    </>
   );
 }

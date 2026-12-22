@@ -3,6 +3,7 @@
 export const avatarStage = {
   head: { x: 0, y: 0, on: false },   // his head on screen, px
   present: false,                    // on the page (not gone below the footer)
+  doing: null,                       // the reaction he is playing now (the Christmas bubble waits for it)
 };
 
 // The hidden interactions visitors can find. Found ones are remembered in this browser only (localStorage).

@@ -43,6 +43,13 @@ export const PAGES = {
     type: 'WebPage',
   },
 };
+// real pages that stay out of Google and the sitemap: the Christmas card only exists from 1 December to 5 January
+export const UNLISTED = {
+  '/Card': {
+    title: 'A Christmas card for you | Legend.dev',
+    description: 'Somebody is thinking of you. Open your card, and the 3D me will wave and wish you a merry Christmas.',
+  },
+};
 export const NOT_FOUND = {
   title: 'Page not found · Emonefe Ovie | Legend.dev',
   description: 'This page does not exist on Legend.dev, the portfolio of Emonefe Ovie, AI Engineer and Software Developer.',
@@ -84,10 +91,12 @@ export const FAQ = [
 ];
 
 // '/about/' -> '/About'; unknown -> null
-export function pageKey(pathname) {
+const find = (pages, pathname) => {
   const p = pathname.toLowerCase().replace(/(.)\/$/, '$1');
-  return Object.keys(PAGES).find((k) => k.toLowerCase() === p) ?? null;
-}
+  return Object.keys(pages).find((k) => k.toLowerCase() === p) ?? null;
+};
+export const pageKey = (pathname) => find(PAGES, pathname);
+export const unlistedKey = (pathname) => find(UNLISTED, pathname);
 export const urlOf = (key) => (key === '/' ? `${SITE}/` : `${SITE}${key}`);
 
 const person = {
@@ -195,14 +204,15 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 
 // the <head> tags for a page, as HTML (build time)
 export function headTags(key, data) {
-  const page = PAGES[key] ?? NOT_FOUND;
-  const url = key ? urlOf(key) : null;
-  const ld = key ? jsonLd(key, data) : null;
+  const listed = key in PAGES;
+  const page = PAGES[key] ?? UNLISTED[key] ?? NOT_FOUND;
+  const url = listed ? urlOf(key) : null;           // none for a card: a shared link must keep the names after its #
+  const ld = listed ? jsonLd(key, data) : null;
   return [
-    `<meta name="robots" content="${key ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow'}" />`,
+    `<meta name="robots" content="${listed ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow'}" />`,
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
-    key ? `<link rel="canonical" href="${url}" />` : '',
+    url ? `<link rel="canonical" href="${url}" />` : '',
     `<meta property="og:title" content="${esc(page.title)}" />`,
     `<meta property="og:description" content="${esc(page.description)}" />`,
     url ? `<meta property="og:url" content="${url}" />` : '',

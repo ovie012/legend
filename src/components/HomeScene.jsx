@@ -3,6 +3,10 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import HomeAvatar from './HomeAvatar';
+import { season, useSeason } from '../christmas/season';
+import { today } from '../christmas/moves';
+import { makeSnow } from '../christmas/festive3d';
+import { BadgeLights } from '../christmas/Scenery';
 import { useAvatarDirector } from './useAvatarDirector';
 import { reportTask } from '../loadProgress';
 import { avatarStage } from './avatarStage';
@@ -30,6 +34,7 @@ const STAGES = {
     works:  { fit: '.hm-works-stand', arrive: 0.2, x: 0.76, y: -0.05, s: 0.5, ry: -0.42 },
     skills: { x: 0.5, y: -0.12, s: 0.72, ry: -0.12 },
     journey: { arrive: 0.45, x: -0.52, y: -0.12, s: 0.74, ry: 0.22 },
+    gifts: { fit: '.xm-man-spot', arrive: 0.3, x: -0.6, y: -0.1, s: 0.5, ry: 0.3 },     // Christmas: beside the tree
     aibuilds: { x: 0.78, y: 0.5, s: 0.27, ry: -0.3 },
     exit:   { x: 0, y: -1.7, s: 0.6, ry: 0 },
   },
@@ -41,6 +46,7 @@ const STAGES = {
     about:  { dock: true, arrive: 1.35 },
     works:  { dock: true },
     skills: { x: 0, y: 0.14, s: 0.46, ry: 0 },
+    gifts:  { fit: '.xm-man-spot', x: 0.4, y: 0, s: 0.4, ry: -0.2, follow: false },      // Christmas: he hops out to the tree
     exit:   { dock: true },
   },
 };
@@ -90,6 +96,17 @@ function fitBox(r, vw, vh) {
   return { x: ((r.left + r.right) / 2 - vw / 2) / (vw / 2), y: (vh / 2 - (r.bottom - BUST.bottom * s * vh / 2)) / (vh / 2), s };
 }
 
+// Christmas: his spots are a little lower and smaller, so the hat clears the header and stays on the screen
+const FESTIVE = {
+  desktop: { hero: { x: 0.42, y: -0.27, s: 0.7 }, about: { y: -0.2, s: 0.72 }, skills: { y: -0.22, s: 0.68 }, journey: { y: -0.22, s: 0.68 } },
+  mobile: { hero: { x: -0.06, y: 0.19, s: 0.42 }, skills: { y: 0.08, s: 0.43 } },
+};
+const festive = (stages, extra) => Object.fromEntries(Object.entries(stages).map(([k, v]) => [k, { ...v, ...extra[k] }]));
+const XMAS_STAGES = { desktop: festive(STAGES.desktop, FESTIVE.desktop), mobile: festive(STAGES.mobile, FESTIVE.mobile) };
+// small tablets show the desktop page in a narrow window: a smaller him, further right, so he never covers the words
+const NARROW = { ...XMAS_STAGES, desktop: { ...XMAS_STAGES.desktop, hero: { ...XMAS_STAGES.desktop.hero, x: 0.6, y: -0.4, s: 0.54 } } };
+const stagesNow = () => (season.on ? (window.innerWidth < 1050 ? NARROW : XMAS_STAGES) : STAGES);
+
 // a stage's numbers for this frame (fit / follow read the page; dock is placed by the Rig)
 function resolve(stage, rect) {
   if (stage.dock) return { x: 0, y: 0, s: 0, ry: 0, dock: 1 };
@@ -124,6 +141,9 @@ function readStage(stages, mobile) {
   }
   return prev ? { from: resolve(prev.stage, prev.rect), to: resolve(prev.stage, prev.rect), fromName: prev.name, toName: prev.name, t: 0 } : null;
 }
+
+// Christmas: the corner window is taller (his hat) and wider to the left (his waving hand), and the round badge lets the hat stick out of the top
+const hatRoom = () => (season.on ? { up: 1.2, badge: 33, face: 1.04, side: 44 } : { up: 1, badge: 0, face: DOCK_FACE, side: 0 });
 
 function roundSprite() {
   const c = document.createElement('canvas');
@@ -251,11 +271,27 @@ function useLook(colors, lightMode) {
   return look;
 }
 
+// a few flakes that fall in front of him (the rest falls behind the page: christmas/FestiveLayer.jsx)
+function NearSnow({ dock }) {   // eslint-disable-line react/prop-types
+  const flakes = useMemo(() => makeSnow(window.innerWidth < 700 ? 60 : 150), []);
+  useEffect(() => () => { flakes.geometry.dispose(); flakes.material.dispose(); }, [flakes]);
+  useFrame(({ viewport, size, gl }, dt) => {
+    const u = flakes.userData.u; const d = Math.min(dt, 0.05);
+    u.uT.value += d; u.uOff.value.x += d * 0.014; u.uOff.value.y += d * 0.06;
+    u.uAspect.value = size.width / size.height; u.uPx.value = size.height * gl.getPixelRatio() * 0.72;
+    u.uAlpha.value = THREE.MathUtils.damp(u.uAlpha.value, season.snow ? dock.fx * 0.9 : 0, 4, d);   // eslint-disable-line react/prop-types
+    flakes.visible = !DEV.bare && u.uAlpha.value > 0.01;
+    flakes.scale.setScalar(viewport.height / 2);
+  });
+  return <primitive object={flakes} />;
+}
+
 function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
   const group = useRef();
   const orbit = useRef();
   const avatar = useRef();
   const keyLight = useRef(); const hemi = useRef(); const rim = useRef(); const fill = useRef();
+  const xmas = useSeason().on;
   const look = useLook(colors, lightMode);
   const { viewport, camera, size } = useThree();
   const state = useRef({ x: 0, y: 0, s: 1, ry: 0, init: false, held: null, up: 0, head: { x: 0, y: 0.65 },
@@ -279,7 +315,7 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
       const wasUp = ui.up;
       ui.up = true;
       clearTimeout(ui.timer);
-      const name = wasUp ? TAP_GESTURES[Math.floor(Math.random() * TAP_GESTURES.length)] : 'tiltWave';
+      const name = wasUp ? TAP_GESTURES[Math.floor(Math.random() * TAP_GESTURES.length)] : today() ? 'greet' : 'tiltWave';
       ui.timer = setTimeout(() => { director.play(name, 'click'); dockLater(); }, wasUp ? 0 : 400);
     };
     return () => { clearTimeout(ui.timer); ui.tap = null; };
@@ -315,7 +351,7 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
     sc.y = y;
 
     const mobile = size.width < 800;
-    const blend = readStage(mobile ? STAGES.mobile : STAGES.desktop, mobile);
+    const blend = readStage(mobile ? stagesNow().mobile : stagesNow().desktop, mobile);
     if (!blend) return;
     const st = state.current;
     const ui = badge.current;
@@ -323,7 +359,9 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
 
     // ---- the phone badge: docked = his face (the head capsule) on the circle's centre; up = his bust in the window
     const vw = size.width; const vh = size.height;
-    const b = vw <= 600 ? BADGE.small : BADGE.large;
+    const hatty = hatRoom();
+    const b0 = vw <= 600 ? BADGE.small : BADGE.large;
+    const b = { ...b0, h: b0.h * hatty.up };
     const hp = st.hop;
     const want = (blend.from.dock + (blend.to.dock - blend.from.dock) * blend.t) > (hp.want ? 0.45 : 0.55);
     if (!st.init) { hp.want = want; hp.p = want ? 1 : 0; }
@@ -356,10 +394,10 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
     if (p < 0.5 && ui.up) { ui.up = false; clearTimeout(ui.timer); }
     st.up = THREE.MathUtils.damp(st.up, ui.up ? 1 : 0, 5, dt);
     const up = smoothstep(0, 1, st.up);
-    const unit = b.dock * DOCK_FACE;
+    const unit = b.dock * hatty.face;
     const cx = vw - b.edge - b.dock / 2; const cy = vh - b.edge - b.dock / 2;
     const docked = { x: (cx - st.head.x * unit - vw / 2) / (vw / 2), y: (vh / 2 - (cy + st.head.y * unit)) / (vh / 2), s: 2 * unit / vh, ry: 0 };
-    const upPose = { ...fitBox({ left: vw - b.edge - b.w, right: vw - b.edge, top: vh - b.edge - b.h, bottom: vh - b.edge, width: b.w, height: b.h }, vw, vh), ry: -0.15 };
+    const upPose = { ...fitBox({ left: vw - b.edge - b.w, right: vw - b.edge, top: vh - b.edge - b0.h, bottom: vh - b.edge, width: b.w, height: b0.h }, vw, vh), ry: -0.15 };
     const badgePose = Object.fromEntries(['x', 'y', 's', 'ry'].map((key) => [key, docked[key] + (upPose[key] - docked[key]) * up]));
 
     // where the page puts him: between two sections (desktop: with the arc and a small turn when he crosses sideways),
@@ -473,10 +511,12 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
     const R = { l: vw - b.edge - (b.dock + (b.w - b.dock) * up), t: vh - b.edge - (b.dock + (b.h - b.dock) * up),
       r: b.dock / 2 + (BADGE_RADIUS - b.dock / 2) * up };
     R.w = vw - b.edge - R.l; R.h = vh - b.edge - R.t;
-    const C = { l: R.l * e, t: R.t * e, w: vw + (R.w - vw) * e, h: vh + (R.h - vh) * e, r: R.r * e };
+    const hatTop = hatty.badge * (1 - up);
+    const side = hatty.side * up;
+    const C = { l: (R.l - side) * e, t: (R.t - hatTop) * e, w: vw + (R.w + side - vw) * e, h: vh + (R.h + hatTop - vh) * e, r: R.r * e };
     const px = (n) => `${n.toFixed(1)}px`;
     const css = {
-      clip: e > 0.001 ? `inset(${px(C.t)} ${px(vw - C.l - C.w)} ${px(vh - C.t - C.h)} ${px(C.l)} round ${px(C.r)})` : '',
+      clip: e > 0.001 ? `inset(${px(C.t)} ${px(vw - C.l - C.w)} ${px(vh - C.t - C.h)} ${px(C.l)} round ${hatTop ? `${px(12 * e)} ${px(12 * e)} ` : `${px(C.r)} ${px(C.r)} `}${px(C.r)} ${px(C.r)})` : '',
       z: mobile && p > HOP.above ? '51' : '',
       box: `${px(R.l)} ${px(R.t)} ${px(R.w)} ${px(R.h)} ${px(R.r)}`,
       bg: (open * (1 - up)).toFixed(3),
@@ -516,6 +556,7 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
       <directionalLight ref={rim} position={[3.5, 1.8, -3]} intensity={2.6} />
       <directionalLight ref={fill} position={[-3.5, 0.8, -2.5]} />
       <Dust look={look} scroll={scroll} dock={dock} />
+      {xmas && <NearSnow dock={dock} />}
       <group ref={group}>
         <Halo look={look} dock={dock} />
         <HomeAvatar lightMode={lightMode} pointer={pointer} scroll={scroll} reaction={director.pose} playing={director.playing} glasses={director.glasses} attention={director.attention} meshRef={avatar} onReady={onReady} dock={dock} />
@@ -532,6 +573,7 @@ function Rig({ colors, lightMode, pointer, scroll, onReady, badge }) {
 function HomeScene({ colors, lightMode }) {
   const pointer = useRef({ x: 0, y: 0, time: -10 });
   const scroll = useRef({ y: 0, velocity: 0 });
+  const xmas = useSeason().on;
   const [ready, setReady] = useState(false);
   // the phone badge (Rig sets tap and moves el; scene = the canvas layer it clips)
   const badge = useRef({ el: null, scene: null, up: false, timer: 0, tap: null });
@@ -569,7 +611,7 @@ function HomeScene({ colors, lightMode }) {
         aria-label="Say hi to Legend's 3D avatar"
         ref={(el) => { badge.current.el = el; }}
         onClick={() => badge.current.tap?.()}
-      ></button>
+      >{xmas && <BadgeLights />}</button>
     </>
   );
 }

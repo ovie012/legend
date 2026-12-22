@@ -3,6 +3,7 @@ import { ACTIONS } from './avatarActions';
 import { CLIPS } from './avatarClips';
 import { BLOCK, SEAT_DROP, SPOTS } from './notFoundStage';
 import { Motion, hipsHeight, motionContext, wrapAngle } from './notFoundMotion';
+import { dayMove, swapMove, today } from '../christmas/moves';
 
 // What the 404 avatar does. He sits on the front edge of the "0". After 7–10 s he does one of 15 bored "episodes"
 // (seated gestures, or he jumps down, does something on the stage and climbs back). After 2–3 episodes he jumps down and dances (all 9 dances, no repeats until
@@ -65,6 +66,19 @@ export function createMotion(c, anims404) {
   }
   m.addOverlay('glassesOn', c.clips.glassesOn);
   m.addOverlay('glassesOff', c.clips.glassesOff);
+  // Christmas and Boxing Day (christmas/moves.js): added when first used. `top:<name>` = that move from the waist up, for
+  // while he sits: turned with the hips it was made for, so he faces forward on the edge as well
+  m.late = (key) => (dayMove(key) ? m.add(key, today().floor(key)) : null);
+  m.sitting = (name) => {
+    const key = `top:${name}`;
+    if (m.lib[key]) return key;
+    const clip = c.clips[name].clone(); const hq = `${ctx.hips}.quaternion`;
+    const [spine, hips, seat] = [clip.tracks.find((t) => /Spine\.quaternion$/.test(t.name)), clip.tracks.find((t) => t.name === hq).createInterpolant(), new THREE.Quaternion().fromArray(NF.sittingIdle.tracks.find((t) => t.name === hq).values, 0).invert()];
+    const q = new THREE.Quaternion();
+    spine.times.forEach((t, i) => q.fromArray(spine.values, i * 4).premultiply(new THREE.Quaternion().fromArray(hips.evaluate(t))).premultiply(seat).toArray(spine.values, i * 4));
+    m.addOverlay(key, clip);
+    return key;
+  };
   m.turnSign = Math.sign(m.lib.leftTurn90.root.yaw.at(-1));      // which way "left turn 90" turns in our frame
   return m;
 }
@@ -74,6 +88,8 @@ const sitBase = () => ({ clip: 'sittingIdle', loop: true, hold: Infinity, fade: 
 const stand = (hold, fade = 0.5, extra) => ({ clip: 'idle', loop: true, hold, fade, look: 0.8, overlay: true, ...extra });
 const walk = (x, z, extra) => ({ clip: 'walking', walk: { x, z }, fade: 0.35, look: 0.55, dancePoint: true, overlay: true, ...extra });
 const react = (name, extra) => {
+  name = swapMove(name);
+  if (dayMove(name)) return { clip: name, hold: dayMove(name).onFloor ?? dayMove(name).duration, face: ACTIONS[name], hands: name === 'giftOffer' ? 'open' : 'grip', fade: 0.4, look: 0.3, ...extra, day: name };
   const info = CLIPS[name];
   return { clip: clipKey(info), loop: (info.repeat ?? 1) > 1, hold: info.duration, face: ACTIONS[name], hands: HAND[name],
     fade: 0.4, look: 0.45, ...extra };
@@ -110,9 +126,13 @@ const climbBack = (side) => [
   ...sitDownTop(),
 ];
 
-const danceStep = (name) => (CLIPS[name]
-  ? react(name, { face: FACE.dance, look: 0.25, dance: true, fade: 0.5 })
-  : { clip: name, face: FACE.dance, look: 0.25, dance: true, fade: 0.5 });
+const danceStep = (dance) => {
+  const name = swapMove(dance);                      // Boxing Day: a sequence of boxing moves
+  if (dayMove(name)) return react(name, { look: 0.25, dance: true, fade: 0.5 });
+  return CLIPS[name]
+    ? react(name, { face: FACE.dance, look: 0.25, dance: true, fade: 0.5 })
+    : { clip: name, face: FACE.dance, look: 0.25, dance: true, fade: 0.5 };
+};
 
 const EPISODES = {
   sitLaugh: () => [seated('sittingLaughing', ACTIONS.laugh)],
@@ -139,6 +159,10 @@ const EPISODES = {
   dizzy: () => [...getDown(), walk(0.35, 1.4), react('dizzy'), ...climbFront()],
 };
 export const EPISODE_NAMES = Object.keys(EPISODES);
+// sitting on the "0" on Christmas and Boxing Day: a present held out, or punches, from the waist up
+const SIT_DAY = { christmas: ['giftOffer', 'giftToss'], boxing: ['boxJab', 'boxJabCross', 'boxHook', 'boxFlurry', 'boxHead', 'boxTaunt', 'boxBlock'] };
+const sitDay = (m) => { const name = pickOne(SIT_DAY[today().id]); return { clip: 'sittingIdle', loop: true, hold: dayMove(name).duration + 0.2, fade: 0.5, overlay: true, legs: true, look: 0.4, top: m.sitting(name), face: ACTIONS[name], hands: name === 'giftOffer' ? 'open' : 'grip', day: name }; };
+const giveAway = () => [...getDown(), walk(SPOTS.wave.x, SPOTS.wave.z - 0.4), { turn: 0 }, ...['giftOffer', 'giftDown'].map((n) => react(n)), ...climbFront()];
 
 function bag(items) {
   let left = [];
@@ -177,10 +201,17 @@ export class Director {
     if (this.forced) { steps = this.forced === 'dance' ? this.danceEpisode() : EPISODES[this.forced](); this.forced = null; }
     else if (this.pendingDance || this.since >= this.danceAt) {
       steps = this.danceEpisode(); this.since = 0; this.danceAt = Math.random() < 0.5 ? 2 : 3;
-    } else { steps = EPISODES[this.nextEpisode()](); this.since += 1; }
+    } else { const name = this.nextEpisode(); steps = this.festive(m, name) ?? EPISODES[name](); this.since += 1; }
     this.pendingDance = false;
     this.queue = steps; this.mode = 'episode';
     this.advance(m, now);
+  }
+
+  // Christmas and Boxing Day: the seated moves become that day's, and on Christmas Day he also comes down with presents
+  festive(m, name) {
+    if (!today() || name === 'crossLegs') return null;
+    if (name.startsWith('sit')) return [sitDay(m)];
+    return today().id === 'christmas' && ['waveHello', 'cheerHop', 'watchStretch'].includes(name) ? giveAway() : null;
   }
 
   danceSteps() { return [walk(SPOTS.dance.x, SPOTS.dance.z), { turn: 0 }, danceStep(this.nextDance())]; }
@@ -219,7 +250,7 @@ export class Director {
     if (kind === 'glasses') { this.glasses.pinned = !this.glasses.pinned; return; }
     this.poke = { start: now, face: pickOne([ACTIONS.wink, ACTIONS.smile, ACTIONS.surprised].filter(Boolean)) };
     if (this.mode === 'seated' && !m.overlay && Math.random() < 0.6) {
-      this.queue = [pickOne([seated('sittingThumbsUp', ACTIONS.wink), seated('cheeringWhileSitting', ACTIONS.cheer, { loop: true, hold: 2.4 })])];
+      this.queue = [today() ? sitDay(m) : pickOne([seated('sittingThumbsUp', ACTIONS.wink), seated('cheeringWhileSitting', ACTIONS.cheer, { loop: true, hold: 2.4 })])];
       this.mode = 'episode'; this.advance(m, now);
     }
   }

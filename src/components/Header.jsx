@@ -6,8 +6,10 @@ import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { FaSun, FaMoon } from "react-icons/fa";
 import { FiArrowUpRight, FiDownload } from 'react-icons/fi';
 import Logo3D from './Logo3D';
+import { setSnow, useSeason } from '../christmas/season';
+import { LightString, SnowButton } from '../christmas/Scenery';
 
-const links = [
+const everyday = [
     { label: 'home', to: '/' },
     { label: 'about', to: '/About' },
     { label: 'projects', to: '/Projects' },
@@ -64,6 +66,8 @@ function ThemeToggle({ lightMode, setLightMode, className = '' }) {
 
 function Header() {
     const { lightMode, setLightMode, scrollToTop, mobileNav, setMobileNav, socials, downloadResume } = useContext(AppContext);
+    const xmas = useSeason().on;
+    const links = xmas ? [...everyday, { label: 'Send a card', to: '/Card' }] : everyday;
     const [isScrolled, setIsScrolled] = useState(false);
     const [hidden, setHidden] = useState(false);
     const lastY = useRef(0);
@@ -146,6 +150,7 @@ function Header() {
                 </nav>
 
                 <div className="hd-actions">
+                    {xmas && <SnowButton onToggle={setSnow} className="hd-snow" />}
                     <ThemeToggle lightMode={lightMode} setLightMode={setLightMode} />
                     <Link to='/Contact' onClick={scrollToTop} className="hd-cta">
                         <span className="hd-dot" aria-hidden="true"></span>
@@ -165,7 +170,7 @@ function Header() {
                     </button>
                 </div>
 
-                <motion.span className="hd-progress" style={{ scaleX: progress }} aria-hidden="true" />
+                {xmas ? <LightString progress={progress} /> : <motion.span className="hd-progress" style={{ scaleX: progress }} aria-hidden="true" />}
             </div>
         </header>
 
@@ -199,6 +204,7 @@ function Header() {
                                 <button type="button" className="hd-sheet-cv" onClick={downloadResume}>
                                     <FiDownload /> Download CV
                                 </button>
+                                {xmas && <SnowButton onToggle={setSnow} label className="hd-sheet-cv" />}
                             </div>
                             <div className="hd-sheet-socials">
                                 {socials.map((item) => (

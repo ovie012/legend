@@ -5,7 +5,8 @@
     { "source": "/about", "destination": "/About/index.html" },
     { "source": "/projects", "destination": "/Projects/index.html" },
     { "source": "/contact", "destination": "/Contact/index.html" },
-    { "source": "/privacy", "destination": "/Privacy/index.html" }
+    { "source": "/privacy", "destination": "/Privacy/index.html" },
+    { "source": "/card", "destination": "/Card/index.html" }
   ],
   "headers": [
     {

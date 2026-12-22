@@ -21,6 +21,11 @@ import AvatarEggs from '../components/AvatarEggs';
 import stillLight from '../assets/3d/still/legend-still-light.webp';
 import stillDark from '../assets/3d/still/legend-still-dark.webp';
 
+import { useSeason } from '../christmas/season';
+import { Drift, Hills } from '../christmas/Scenery';
+import Gifts from '../christmas/Gifts';
+import xmasStillLight from '../christmas/still-light.webp';
+import xmasStillDark from '../christmas/still-dark.webp';
 const HomeScene = lazy(() => import('../components/HomeScene'));
 
 const fadeUp = {
@@ -376,6 +381,7 @@ function AIBuilds({ projects }) {
 function Home() {
   const { lightMode, projects, projectsData, skills, development, downloadResume, aiProjects } = useContext(AppContext);
   const desktop = useIsDesktop();
+  const xmas = useSeason().on;
   const year = new Date().getFullYear();
   const page = useRef(null);
   const colors = usePageColors(page, lightMode);
@@ -393,11 +399,14 @@ function Home() {
             <HomeScene colors={colors} lightMode={lightMode} />
           </Suspense>
         )}
+        {xmas && <div className="xm-hero-hills"><Hills gap={[-50, 860]} /></div>}
         {supports3D && <AvatarEggs />}
 
         {/* HERO */}
         <section className="hm-hero" data-stage="hero">
           <div className="hm-hero-glow" aria-hidden="true"></div>
+          {xmas && <div className="xm-hero-tree" data-tree="hero" data-lit="0.62" aria-hidden="true" />}
+          {xmas && <Drift />}
           <motion.div className="hm-hero-text" initial="hidden" animate="visible">
             <motion.span className="hm-eyebrow" variants={fadeUp} custom={0}>
               <HiSparkles /> Hi, I&apos;m Emonefe Ovie
@@ -407,7 +416,7 @@ function Home() {
                   A "I build web & mobile apps that think."                     accent={[7]}
                   B "Software that looks good, works fast and gets smarter."    accent={[7, 8]}
                   C "Lagos-born. Building the next wave of intelligent apps."   accent={[6, 7]} */}
-              <SplitWords text="I build web & mobile apps that think." accent={[7]} delay={0.15} />
+              <SplitWords key={xmas ? 'xmas' : 'everyday'} text={xmas ? 'I build web & mobile apps that sleigh.' : 'I build web & mobile apps that think.'} accent={[7]} delay={0.15} />
             </h1>
             <motion.p variants={fadeUp} custom={5}>
               <strong className="hm-hero-role">AI Engineer &amp; Software Developer, Lagos.</strong> I design and ship fast,
@@ -431,7 +440,7 @@ function Home() {
           {!supports3D && typeof window !== 'undefined' && (
             <figure className="hm-hero-fallback">
               <img
-                src={lightMode ? stillLight : stillDark}
+                src={xmas ? (lightMode ? xmasStillLight : xmasStillDark) : (lightMode ? stillLight : stillDark)}
                 alt="Emonefe Ovie as his 3D avatar"
                 width="1120"
                 height="1610"
@@ -556,6 +565,9 @@ function Home() {
 
         {/* AI BUILDS: shows as soon as aiProjects in AppProvider has entries */}
         <AIBuilds projects={aiProjects} />
+
+        {/* THE 12 BUILDS OF CHRISTMAS (christmas/season.js) */}
+        {xmas && <Gifts />}
 
         <div className="hm-exit" data-stage="exit" aria-hidden="true"></div>
       </div>

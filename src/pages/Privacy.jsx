@@ -7,7 +7,7 @@ import {
 } from "react-icons/fi";
 
 const EMAIL = "ovieemonefe012@gmail.com";
-const UPDATED = "31 October 2026"; // change this whenever the policy changes
+const UPDATED = "22 December 2026"; // change this whenever the policy changes
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -54,7 +54,7 @@ const collected = [
   {
     tag: "Stays on your device",
     title: "Browser storage",
-    text: "Two small settings saved in your browser, never sent to me: themeChoice (light or dark, only after you use the toggle) and preloaderLastShown (so the loading animation doesn’t replay on every visit).",
+    text: "Four small settings saved in your browser, never sent to me: themeChoice (light or dark, only after you use the toggle), preloaderLastShown (so the loading animation doesn’t replay on every visit), avatarHintSeen (so the hint beside my 3D character shows only once) and avatarEggs (which of his hidden moves you’ve found). At Christmas there are three more: xmas-opened (which presents you’ve opened), xmas-snow (snow on or off, only after you use the button) and xmas-loader (which greeting you saw last, gone when you close the tab).",
   },
 ];
 

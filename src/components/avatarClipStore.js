@@ -2,6 +2,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CLIPS } from './avatarClips';
 import { ANIMS } from './avatarModels';
+import { dayMove } from '../christmas/moves';
 
 // Lighter 3D (owner 2026-11-01): his moves come in two files (designs/avatar-work/shot/split_anims.mjs). The start
 // file loads with him: idle, greeting, waves, pointing, theme twirl, glasses, nod, surprise, laugh, shy, shrug. The
@@ -13,7 +14,7 @@ export const addClips = (gltf) => gltf.animations.forEach((a) => { clipStore[a.n
 // the phone badge hop: the jump from the bottom of its second crouch through the take-off and landing
 const HOP = { clip: 'jump', duration: 0.85, window: [0.9, 1.75] };
 // reaction name -> its clip (thumbsUp borrows the cheer); undefined = face/head only
-export const CLIP_OF = (name) => CLIPS[name] ?? { thumbsUp: CLIPS.cheer, hopDown: HOP, hopUp: HOP }[name];
+export const CLIP_OF = (name) => CLIPS[name] ?? { thumbsUp: CLIPS.cheer, hopDown: HOP, hopUp: HOP }[name] ?? dayMove(name);
 export const clipReady = (name) => { const info = CLIP_OF(name); return !info || !!clipStore[info.clip]; };
 // what plays while a move is still on its way: a wave for goodbyes and hellos, a nod otherwise
 export const standIn = (kind) => (kind === 'farewell' ? 'winkBye' : 'nodYes');

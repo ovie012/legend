@@ -6,7 +6,7 @@ import { StaticRouter } from 'react-router-dom/server';
 import App from './App.jsx';
 import { AppContext, AppProvider } from './AppProvider';
 
-export { PAGES, SITE, headTags, urlOf } from './seo';
+export { PAGES, SITE, UNLISTED, headTags, urlOf } from './seo';   // eslint-disable-line react-refresh/only-export-components
 
 export function render(url) {
   return renderToString(

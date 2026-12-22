@@ -2,12 +2,18 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
+import { season, useSeason } from '../christmas/season';
+import { makeHat } from '../christmas/festive3d';
+import { makeGloves } from '../christmas/gloves';
+import { dayMove, loadDayMoves, today } from '../christmas/moves';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { AVATAR_RIG as RIG } from './avatarRig';
 import { BASE_IDLE, CLIPS, DANCES } from './avatarClips';
 import { ANIMS, MODELS, onThemeIntent } from './avatarModels';
 import { CLIP_OF, addClips, clipStore, loadLaterWhenIdle } from './avatarClipStore';
+
+loadDayMoves();        // Christmas Day and Boxing Day only: on the way while he loads
 
 // a hot update would rebuild the character from the already posed, placed model (wrong size, eyes, moves): reload instead
 if (import.meta.hot) import.meta.hot.decline();
@@ -47,6 +53,7 @@ const HAND_POSE_OF = {
   tiltWave: 'open', winkBye: 'open', lookBackBye: 'open', shyBye: 'open', saluteBye: 'open', greet: 'open', clap: 'open',
   shy: 'open', dust: 'open', stretch: 'open', surprised: 'open', doubleTake: 'open', shrug: 'open', bow: 'relaxed',
   presentText: 'point', thumbsUp: 'thumbsUp', cheer: 'fist', happyBounce: 'fist', bounceBye: 'fist', glassesOn: 'grip', glassesOff: 'grip',
+  giftOffer: 'open', giftToss: 'grip', giftDown: 'grip',
 };
 const JOINT_SHARE = [1, 1.1, 0.8];
 const X = new THREE.Vector3(1, 0, 0);
@@ -129,6 +136,30 @@ function addHitProxies(root, bone) {
   return target;
 }
 
+// the hat's soft tip swings after his head moves (christmas/festive3d.js); off as soon as the season is over.
+// Boxing Day: the gloves too (christmas/gloves.js)
+export function useHat(c) {   // eslint-disable-line react-refresh/only-export-components
+  const { on, day } = useSeason();
+  const size = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => { c.gloves?.show(day === 'boxing'); loadDayMoves(); }, [c, day]);
+  useFrame((_, dt) => {
+    if (!c.hat) return;
+    c.hat.visible = on;
+    if (on) { c.root.getWorldScale(size); c.hat.userData.update(Math.min(dt, 0.033), size.x); }
+  });
+}
+
+// Christmas Day: the present in his hands (christmas/gifting.js), made the first time he gives one
+export function givePresent(c, name, t, ground, end, { gl, camera, scene }) {   // eslint-disable-line react-refresh/only-export-components
+  if (!c.present && today()?.present) {
+    const give = c.present = today().present(c, (m) => patchMaterial(m, { ...c.uniforms, uGlow: { value: new THREE.Vector2(0, 0) } }));
+    // its paper and ribbon are prepared in the background: done at first sight, a phone stood still for half a second
+    const ready = () => { give.ready = true; };
+    gl.compileAsync(give.object, camera, scene).then(ready, ready);
+  }
+  c.present?.(name, t, ground, end);
+}
+
 // also used by the 404 scene (NotFoundScene.jsx): same cached model, mixer and face rig
 export function useCharacter(url) {
   const gltf = useLoader(GLTFLoader, url, withMeshopt);
@@ -165,6 +196,10 @@ export function useCharacter(url) {
     });
     const eyeY = eyes.reduce((y, e) => y + e.getWorldPosition(new THREE.Vector3()).y, 0) / Math.max(eyes.length, 1);
     const body = new THREE.Box3().setFromObject(root.getObjectByName('low') ?? root);
+    // his Santa hat (christmas/): measured on his own head while he is in the rest pose
+    const hat = season.on ? makeHat(root, bone('Head'), eyeY, body.max.y) : null;
+    // his Boxing Day gloves: made while he loads, so a tab left open past midnight changes without a stutter
+    const gloves = ['christmas', 'boxing'].includes(season.day) ? makeGloves(bone, root.getObjectByName('watch'), (m) => patchMaterial(m, propUniforms)) : null;
     // bone-local axes for the cursor-follow turns (world X = his left/screen right, Y = up)
     const localAxes = (b) => {
       const q = b.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -201,7 +236,7 @@ export function useCharacter(url) {
       if (b) fingers.push({ b, fi, share: JOINT_SHARE[j - 1], rest: b.quaternion.clone() });
     }));
     if (import.meta.env.DEV) window.__avatarHands = (pose) => { window.__avatarHandPose = pose; };   // dev: force a hand pose
-    gltf.userData.legend = { root, bone, uniforms, morphMeshes, teeth, eyeRest, eyeY, top: body.max.y, turn, hit, mixer, clips,
+    gltf.userData.legend = { root, bone, uniforms, morphMeshes, teeth, eyeRest, eyeY, hat, gloves, top: body.max.y, turn, hit, mixer, clips,
       glasses, glassesRest: glasses && [glasses.position.clone(), glasses.quaternion.clone(), glasses.scale.clone()],
       glassesInHand, hand, hips: bone('Hips'), fingers };
     return gltf.userData.legend;
@@ -213,6 +248,7 @@ export function useCharacter(url) {
 // corner badge (HomeScene): touches turn his head less there, so his face stays inside the circle
 export function Character({ url, visible, pointer, scroll, reaction, playing, glassesState, attention, meshRef, shared, onReady, frame, dock }) {
   const c = useCharacter(url);
+  useHat(c);
   const inner = useRef();
   const st = useRef({ lastId: -1, active: null, weights: new Map(), cache: {}, zoom: 0, hipsX: 0,
     pose: { headX: 0, headY: 0, chestX: 0, chestY: 0, gazeX: 0, gazeY: 0 },
@@ -276,12 +312,17 @@ export function Character({ url, visible, pointer, scroll, reaction, playing, gl
     c.mixer.update(dt);
 
     // ---- dances: zoom out from the bust to the whole body, and follow his hips while he moves
-    const dancing = !!(s.active && DANCES.includes(s.activeName));
+    const day = s.active && dayMove(s.activeName);
+    const dancing = !!(s.active && (DANCES.includes(s.activeName) || day?.full));
     s.zoom = damp(s.zoom, dancing ? 1 : 0, 3, dt);
     c.hips.getWorldPosition(tmp.v); c.root.worldToLocal(tmp.v);
-    s.hipsX = damp(s.hipsX, dancing ? tmp.v.x : 0, 4, dt);
+    if (day && !dancing) { c.bone('Head').getWorldPosition(tmp.v); c.root.worldToLocal(tmp.v); tmp.v.x *= 0.6; }      // close up, a dodge would leave the picture
+    s.hipsX = damp(s.hipsX, dancing || day ? tmp.v.x : 0, 4, dt);
     const bustK = (0.99 - RIG.eyeY) / Math.max(c.top - c.eyeY, 1e-3);
-    const fullK = 1.99 / c.top;
+    // Boxing Day's flying knee: more room above him while he is in the air
+    const air = day?.room && now() - pl.start > day.room[0] - 0.7 && now() - pl.start < day.room[1] ? day.room[2] : 0;
+    s.room = damp(s.room ?? 0, air, 5, dt);
+    const fullK = 1.99 / (c.top + s.room);
     const k = lerp(bustK, fullK, smooth(s.zoom));
     const g = inner.current;
     g.scale.setScalar(k);
@@ -289,12 +330,14 @@ export function Character({ url, visible, pointer, scroll, reaction, playing, gl
 
     // ---- fade below the bust (none while dancing), soft face, shimmer when the outfit changes
     const parent = g.parent;
-    parent.localToWorld(tmp.v.set(0, FADE[0], 0)); const f0 = tmp.v.y;
-    parent.localToWorld(tmp.v.set(0, FADE[1], 0)); const f1 = tmp.v.y;
+    // Christmas on phones: a little higher, so nothing of him shows below the edge of the snow (not in the corner badge)
+    const lift = season.on && dock && window.innerWidth < 800 ? 0.16 * (1 - dock.current) : 0;
+    parent.localToWorld(tmp.v.set(0, FADE[0] + lift, 0)); const f0 = tmp.v.y;
+    parent.localToWorld(tmp.v.set(0, FADE[1] + lift, 0)); const f1 = tmp.v.y;
     c.bone('Head').getWorldPosition(tmp.v2); c.bone('Neck').getWorldPosition(tmp.v);
     c.uniforms.uNeck.value.set(tmp.v2.y - (tmp.v2.y - tmp.v.y) * 0.2, Math.abs(tmp.v2.y - tmp.v.y) * 0.35);
     c.uniforms.uGlow.value.set(GLOW.body, GLOW.head);
-    const drop = smooth(s.zoom) * 50;
+    const drop = lift ? 0 : smooth(s.zoom) * 50;      // (Christmas on phones: his legs end in the snow, also when he dances)
     c.uniforms.uFade.value.set(f0 - drop, f1 - drop);
     const sh = now() - shared.current.shimmerAt;
     parent.localToWorld(tmp.v.set(0, -1.1 + sh * 2.6, 0)); const shY = tmp.v.y;
@@ -334,7 +377,7 @@ export function Character({ url, visible, pointer, scroll, reaction, playing, gl
     };
     // ---- fingers: the reaction's hand pose (relaxed otherwise), eased in and out
     if (c.fingers.length) {
-      const pose = HAND_POSES[(import.meta.env.DEV && window.__avatarHandPose) || (s.active && HAND_POSE_OF[s.activeName]) || 'relaxed'];
+      const pose = (s.active && today()?.fingers?.(pl.name, now() - pl.start)) || HAND_POSES[(import.meta.env.DEV && window.__avatarHandPose) || (s.active && HAND_POSE_OF[s.activeName]) || 'relaxed'];
       s.curl ??= [0, 0, 0, 0, 0];
       for (let i = 0; i < 5; i++) s.curl[i] = damp(s.curl[i], pose[i], 8, dt);
       for (const f of c.fingers) f.b.quaternion.copy(f.rest).multiply(tmp.q.setFromAxisAngle(X, s.curl[f.fi] * f.share));
@@ -372,6 +415,8 @@ export function Character({ url, visible, pointer, scroll, reaction, playing, gl
         if (i !== undefined) m.morphTargetInfluences[i] = v;
       }
     }
+
+    if (season.day === 'christmas' || c.present) givePresent(c, pl.name, now() - pl.start, 0.3, pl.duration, state);      // 0.3 m: the top of the snow in front of him
 
     // ---- glasses (the director plays glassesOn / glassesOff while the visitor reads): on his face, in his right
     // hand while it puts them on or takes them off, or away. An interrupted move leaves them where it got to.

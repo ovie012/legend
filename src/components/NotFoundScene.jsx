@@ -4,7 +4,10 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { useCharacter } from './HomeAvatar';
+import { givePresent, useCharacter, useHat } from './HomeAvatar';
+import { season, useSeason } from '../christmas/season';
+import { today } from '../christmas/moves';
+import { makeBricks, makeDigitSnow, makeSnowField } from '../christmas/chimney';
 import { ANIMS, MODELS, onThemeIntent } from './avatarModels';
 import { useLaterClips } from './avatarClipStore';
 import { emptyPose, sampleAction } from './avatarActions';
@@ -141,11 +144,16 @@ function Digits({ look }) {
   });
   useEffect(() => () => { Object.values(geos).forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); }, [geos, mats]);
   const step = BLOCK.width + BLOCK.gap;
+  // Christmas: the 0 is a brick chimney and snow has settled on all three
+  const xmas = useSeason().on;
+  const bricks = useMemo(() => (xmas ? makeBricks() : null), [xmas]);
+  const snow = useMemo(() => (xmas ? makeDigitSnow(BLOCK) : null), [xmas]);
   return (
     <group>
       {['4', '0', '4'].map((k, i) => (
-        <mesh key={i} geometry={geos[k]} material={mats} position={[(i - 1) * step, 0, 0]} />
+        <mesh key={i} geometry={geos[k]} material={bricks && k === '0' ? bricks : mats} position={[(i - 1) * step, 0, 0]} />
       ))}
+      {snow && <primitive object={snow} />}
     </group>
   );
 }
@@ -168,7 +176,8 @@ const radial = (stops) => canvasTexture(256, (g, n) => {
 });
 
 function Ground({ look }) {
-  const floor = useMemo(() => radial([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']]), []);
+  const xmas = useSeason().on;
+  const floor = useMemo(() => (xmas ? makeSnowField() : radial([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']])), [xmas]);
   const blob = useMemo(() => radial([[0, 'rgba(0,0,0,0.85)'], [0.5, 'rgba(0,0,0,0.38)'], [1, 'rgba(0,0,0,0)']]), []);
   const floorMat = useRef(); const rowMat = useRef(); const digitMats = useRef([]);
   useEffect(() => () => { floor.dispose(); blob.dispose(); }, [floor, blob]);
@@ -400,6 +409,7 @@ const onBlock = (G) => Math.abs(G.x) < BLOCK.width / 2 + 0.05 && G.z < BLOCK.fro
 
 function Avatar({ url, visible, pointer, brain, onReady }) {
   const c = useCharacter(url);
+  useHat(c);
   useLaterClips();                     // the 404 uses most of the homepage's moves: wait for both files
   const anims = useLoader(GLTFLoader, ANIMS.notFound, withMeshopt);   // its own (sit, climb, jump down, fall, walk, 2 dances)
   const { camera } = useThree();
@@ -511,7 +521,7 @@ function Avatar({ url, visible, pointer, brain, onReady }) {
 
     // ---- fingers
     if (c.fingers.length) {
-      const hp = HAND_POSES[st.hands] ?? HAND_POSES[motion.overlay ? 'grip' : 'relaxed'];
+      const hp = today()?.fingers?.(st.day, motion.t) ?? HAND_POSES[st.hands] ?? HAND_POSES[motion.overlay ? 'grip' : 'relaxed'];
       for (let i = 0; i < 5; i++) l.curl[i] = damp(l.curl[i], hp[i], 8, dt);
       for (const f of c.fingers) f.b.quaternion.copy(f.rest).multiply(tmp.q.setFromAxisAngle(X, l.curl[f.fi] * f.share));
     }
@@ -542,7 +552,7 @@ function Avatar({ url, visible, pointer, brain, onReady }) {
     if (c.glasses) {
       const gs = dir.glasses; const ov = motion.overlay;
       let mode = gs.worn ? 'face' : 'away';
-      if (ov) {
+      if (ov?.name.startsWith('glasses')) {
         const tr = t - ov.start;
         if (ov.name === 'glassesOn') { mode = tr < GLASSES_ON_RELEASE ? 'hand' : 'face'; if (mode === 'face') gs.worn = true; }
         else { mode = tr < GLASSES_OFF_GRAB ? 'face' : 'hand'; if (tr > ov.duration - 0.2) { mode = 'away'; gs.worn = false; } }
@@ -557,6 +567,8 @@ function Avatar({ url, visible, pointer, brain, onReady }) {
         c.glasses.position.copy(gp); c.glasses.quaternion.copy(gq); c.glasses.scale.copy(gsc);
       }
     }
+
+    if (season.day === 'christmas' || c.present) givePresent(c, st.day, motion.t, 0, motion.stepDuration, state);
 
     // glow split at the neck, as on the homepage
     c.bone('Head').getWorldPosition(tmp.v2); c.bone('Neck').getWorldPosition(tmp.v);

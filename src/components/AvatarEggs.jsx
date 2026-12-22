@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { HiSparkles } from 'react-icons/hi2';
 import { FiCheck, FiX } from 'react-icons/fi';
 import { EGGS, avatarStage, foundEggs } from './avatarStage';
+import { useSeason } from '../christmas/season';
+import Greeter from '../christmas/Greeter';
 
 // Step A item 5 (owner 2026-11-01): show visitors what the avatar can do.
 // Hint: on a first visit, a small bubble by his head ("psst… click me 3 times"), once, while the hero is in view.
@@ -120,9 +122,10 @@ function Counter() {
 }
 
 export default function AvatarEggs() {
+  const xmas = useSeason().on;
   return (
     <>
-      <Hint />
+      {xmas ? <Greeter /> : <Hint />}
       <Counter />
     </>
   );

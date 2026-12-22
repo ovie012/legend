@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 // fades out with a small lift, the new one fades in from slightly below, already at its top (App.css "PAGE
 // TRANSITIONS"). Clicks on links to the site's pages are taken over here; back / forward, reduced motion and browsers
 // without View Transitions keep the normal instant change.
-const PAGES = ['/', '/about', '/projects', '/contact', '/privacy'];
+const PAGES = ['/', '/about', '/projects', '/contact', '/privacy', '/card'];
 
 function PageTransitions() {
   const navigate = useNavigate();

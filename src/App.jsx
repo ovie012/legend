@@ -12,6 +12,15 @@ import About from './pages/About';
 import Privacy from './pages/Privacy';
 import NotFound from './pages/NotFound';
 import Preloader from './components/Preloader';
+import { useSeason } from './christmas/season';
+import { Ridge } from './christmas/Scenery';
+import Safe, { CardMissing } from './christmas/Safe';
+import './christmas/christmas.css';
+
+// Christmas (christmas/season.js): only downloaded while it is on
+const FestiveLayer = lazy(() => import('./christmas/FestiveLayer'));
+const CardPage = lazy(() => import('./christmas/CardPage'));
+const SKY = <div className="xm-back" aria-hidden="true"><div className="xm-sky" /></div>;     // until the snow is here, or if it never arrives
 
 // Step A item 6: the avatar's small companion on these pages (lazy: three.js + the models load only here, after the
 // page has settled; none with reduced motion, no WebGL2, or the browser's data saver)
@@ -39,7 +48,7 @@ function Companion({ pathname, lightMode, preloader }) {
   );
 }
 import { onProgress } from './loadProgress';
-import { NOT_FOUND, PAGES, pageKey, urlOf } from './seo';
+import { NOT_FOUND, PAGES, UNLISTED, pageKey, unlistedKey, urlOf } from './seo';
 
 // ⏱ How often the preloader plays again for a returning visitor, in minutes.
 // 0 = on every page load; 30 = at most once every 30 minutes.
@@ -49,7 +58,7 @@ const PRELOADER_EVERY_MINUTES = 30;
 // page's HTML, this keeps them right while moving between pages)
 function syncHead(pathname) {
   const key = pageKey(pathname);
-  const page = PAGES[key] ?? NOT_FOUND;
+  const page = PAGES[key] ?? UNLISTED[unlistedKey(pathname)] ?? NOT_FOUND;
   document.title = page.title;
   const set = (selector, attr, value) => { const el = document.head.querySelector(selector); if (el) el.setAttribute(attr, value); };
   set('meta[name="description"]', 'content', page.description);
@@ -64,6 +73,7 @@ function syncHead(pathname) {
 function InnerApp () {
   const { lightMode, preloader, setLoadingPercentage, setPreloader, setFadeAway } = useContext(AppContext);
   const { pathname } = useLocation();
+  const xmas = useSeason().on;
 
   useEffect(() => { syncHead(pathname); }, [pathname]);
 
@@ -161,6 +171,7 @@ function InnerApp () {
     <MotionConfig reducedMotion="user">
       {preloader && <Preloader />}
       <div className={`container ${lightMode ? 'light-mode' : ''}`}>
+        {xmas && <Safe fallback={SKY}><Suspense fallback={SKY}><FestiveLayer lightMode={lightMode} /></Suspense></Safe>}
         <Header />
         <main id="main" tabIndex={-1}>
         <Routes>
@@ -169,9 +180,11 @@ function InnerApp () {
           <Route path='/Contact' element={<Contact />} />
           <Route path='/About' element={<About />} />
           <Route path='/Privacy' element={<Privacy />} />
+          <Route path='/Card' element={<Safe fallback={<CardMissing />}><Suspense fallback={<div className="xm-card-page" />}><CardPage /></Suspense></Safe>} />
           <Route path='*' element={<NotFound />} />
         </Routes>
         </main>
+        {xmas && <Ridge />}
         <Footer />
         <Companion pathname={pathname} lightMode={lightMode} preloader={preloader} />
       </div>

@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const ssr = await import(pathToFileURL(path.join(root, 'dist-ssr', 'entry-server.js')).href);
-const { render, appData, PAGES, SITE, headTags, urlOf } = ssr;
+const { render, appData, PAGES, SITE, UNLISTED, headTags, urlOf } = ssr;
 
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 if (!template.includes('<!--seo:start-->') || !template.includes('<!--app-html-->')) throw new Error('prerender: index.html markers missing');
@@ -24,7 +24,7 @@ const page = (key, url) => template
   .replace('<!--app-html-->', quiet(() => render(url)));
 
 const written = [];
-for (const key of Object.keys(PAGES)) {
+for (const key of [...Object.keys(PAGES), ...Object.keys(UNLISTED)]) {     // UNLISTED: not in the sitemap below
   const file = key === '/' ? path.join(dist, 'index.html') : path.join(dist, key.slice(1), 'index.html');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const html = page(key, key);

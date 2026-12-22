@@ -5,6 +5,8 @@ import { FiArrowLeft, FiGrid, FiMail } from "react-icons/fi";
 import { AppContext } from "../AppProvider";
 import { expectTask } from "../loadProgress";
 
+import { useSeason } from "../christmas/season";
+import { Hills } from "../christmas/Scenery";
 const NotFoundScene = lazy(() => import("../components/NotFoundScene"));
 
 const supports3D = typeof window !== "undefined"
@@ -57,6 +59,7 @@ function NotFound() {
   const { lightMode, scrollToTop } = useContext(AppContext);
   const { pathname } = useLocation();
   const page = useRef(null);
+  const xmas = useSeason().on;
   const colors = useStageColors(page, lightMode);
   const layout = useLayout();
 
@@ -65,6 +68,7 @@ function NotFound() {
       <section className="nf-hero">
         <div className="nf-stage">
           <div className="nf-glow" aria-hidden="true"></div>
+          {xmas && <Hills gap={[-50, 1601]} />}
           {supports3D && colors ? (
             <Suspense fallback={null}>
               <NotFoundScene colors={colors} lightMode={lightMode} layout={layout} />
@@ -82,10 +86,10 @@ function NotFound() {
           </motion.span>
           {/* alternatives: "Well, this is awkward." / "You found my hiding spot." */}
           <motion.h1 variants={fadeUp} custom={1}>
-            This page <span className="nf-accent">wandered off</span>.
+            {xmas ? <>Wrong <span className="nf-accent">chimney</span>.</> : <>This page <span className="nf-accent">wandered off</span>.</>}
           </motion.h1>
           <motion.p variants={fadeUp} custom={2}>
-            The link may be old, or the page has moved. I’ll keep the seat warm while you find your way back.
+            {xmas ? 'This page isn’t on the list. The link may be old, or the page has moved. I’ll keep the chimney warm while you find your way back.' : 'The link may be old, or the page has moved. I’ll keep the seat warm while you find your way back.'}
           </motion.p>
           <motion.p className="nf-path" variants={fadeUp} custom={3}>
             <span>Nothing lives at</span> <code title={pathname}>{pathname}</code>

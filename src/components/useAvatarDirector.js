@@ -6,6 +6,7 @@ import { CLIPS, DANCES } from './avatarClips';
 import { clipReady, loadLaterClips, standIn } from './avatarClipStore';
 import { AVATAR_RIG as RIG } from './avatarRig';
 import { EGGS, avatarStage, findEgg } from './avatarStage';
+import { dayMove, dayPending, swapMove, today } from '../christmas/moves';
 
 if (import.meta.hot) import.meta.hot.decline();   // reload the page instead of hot-patching the avatar
 
@@ -46,7 +47,9 @@ const NOD_AGAIN = 8;
 const MULTI_WAIT = 0.4;
 const now = () => performance.now() / 1000;
 // a reaction with an animation clip lasts as long as the clip; the clip moves the body, so its keyframes keep the face only
-const durationOf = (name) => CLIPS[name]?.duration ?? ACTIONS[name].duration;
+const durationOf = (name) => (CLIPS[name] ?? dayMove(name))?.duration ?? ACTIONS[name].duration;
+// a move that shows his whole body: the dances, and on Christmas and Boxing Day some of that day's (christmas/moves.js)
+const isFull = (name) => DANCES.includes(name) || !!dayMove(name)?.full;
 const BODY_CHANNELS = ['headX', 'headY', 'headZ', 'chestX', 'chestY', 'x', 'y', 'ry', 's'];
 
 // Decides what the avatar does and when. Returns the live reaction pose (read by the avatar every
@@ -74,8 +77,10 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
   const newDanceAt = () => DANCE_AFTER[0] + Math.floor(Math.random() * (DANCE_AFTER[1] - DANCE_AFTER[0] + 1));
 
   const waiting = useRef(null);
-  const play = (name, kind) => {
+  const play = (name, kind, asIs = false) => {
     const st = s.current;
+    const asked = name;
+    if (!asIs) name = swapMove(name, st.docked);
     let want = null;
     if (!clipReady(name)) {
       want = { name, kind, at: now() };
@@ -87,7 +92,7 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
           waiting.current = null;
           if (cur?.standIn === want) st.current = null;      // replace the stand-in at once
           else if (cur && now() < cur.start + cur.duration) return;
-          play(want.name, kind);
+          play(want.name, kind, true);
         });
       } else loadLaterClips();
       name = standIn(kind);
@@ -98,7 +103,7 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
       if (priority < cur.priority) return false;
       if (priority === cur.priority && now() - cur.start < 0.35) return false;
     }
-    st.current = { name, action: ACTIONS[name], start: now(), duration: durationOf(name), priority, standIn: want };
+    st.current = { name, action: ACTIONS[name], start: now(), duration: durationOf(name), priority, standIn: want, asked };
     playing.current = { id: playing.current.id + 1, name, start: st.current.start, duration: st.current.duration };
     return true;
   };
@@ -315,7 +320,7 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
       // out of the badge: the section's moment waits until he has landed from the hop
       if (!docked) { st.stageSince = t + 0.8; st.momentDone = false; }
       // a dance zooms out to his whole body: not inside the badge
-      if (docked && st.current && DANCES.includes(st.current.name) && t < st.current.start + st.current.duration) {
+      if (docked && st.current && isFull(st.current.name) && t < st.current.start + st.current.duration) {
         st.current = null;
         playing.current = { id: playing.current.id + 1, name: null, start: t, duration: 0 };
       }
@@ -342,8 +347,8 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
     }
 
     if (st.farewell === 'present' && exitness > 0.05) {
-      const name = pick('goodbye');
-      play(name, 'farewell');
+      const name = swapMove(pick('goodbye'));
+      play(name, 'farewell', true);
       st.farewell = 'leaving';
       st.holdUntil = t + durationOf(name) * 0.85;
     } else if (st.farewell === 'leaving' && t > st.holdUntil) {
@@ -363,7 +368,7 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
         st.momentDone = false;
       }
       const moment = !docked && STAGE_MOMENTS[stageName];
-      if (moment && !st.momentDone && t - st.stageSince > 0.6) {
+      if (moment && !st.momentDone && t - st.stageSince > 0.6 && !(stageName === 'hero' && dayPending())) {
         st.momentDone = true;
         if ((stageName !== 'hero' || !st.greeted) && cooled(`moment:${stageName}`, 8)) play(moment, 'moment');
         if (stageName === 'hero') st.greeted = true;
@@ -380,7 +385,7 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
       const busy = st.current && t < st.current.start + st.current.duration;
       if (docked) {
         if (!busy && t > st.nextIdle) {
-          play('lookAround', 'idle');
+          play(today()?.docked ?? 'lookAround', 'idle', true);
           st.nextIdle = t + DOCKED_LOOK[0] + Math.random() * (DOCKED_LOOK[1] - DOCKED_LOOK[0]);
         }
       } else if (!busy && t - st.lastInput > IDLE_AFTER && t > st.nextIdle) {
@@ -401,10 +406,11 @@ export function useAvatarDirector({ meshRef, lightMode, scroll }) {
     const cur = st.current;
     if (cur && t < cur.start + cur.duration) {
       sampleAction(cur.action, (t - cur.start) / cur.duration, pose.current);
-      if (CLIPS[cur.name]) BODY_CHANNELS.forEach((c) => { pose.current[c] = 0; });
+      if (CLIPS[cur.name] || dayMove(cur.name)) BODY_CHANNELS.forEach((c) => { pose.current[c] = 0; });
     } else Object.keys(pose.current).forEach((c) => { pose.current[c] = 0; });
 
     avatarStage.present = st.farewell === 'present';
+    avatarStage.doing = cur && t < cur.start + cur.duration ? (cur.asked === 'greet' ? 'greet' : cur.name) : null;
     return { hold: st.farewell === 'leaving' && t < st.holdUntil };
   };
 

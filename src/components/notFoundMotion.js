@@ -137,7 +137,7 @@ export class Motion {
   place(spot) { Object.assign(this.G, { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw ?? 0 }); }
 
   start(step) {
-    const e = this.lib[step.clip];
+    const e = this.lib[step.clip] ?? this.late?.(step.clip);      // late: Christmas and Boxing Day moves, added when first used
     if (!e) throw new Error(`404 avatar: no clip ${step.clip}`);
     const copy = e.copies[e.next]; e.next = 1 - e.next;
     const lower = this.mixer.clipAction(copy.lower); const upper = this.mixer.clipAction(copy.upper);
@@ -161,6 +161,7 @@ export class Motion {
     }
     this.e = e; this.step = step; this.t = 0; this.done = false; this.prevTime = from; this.walkV = 0;
     rootAt(e.root, from, this._r); this.rFrom = { ...this._r };
+    if (step.top) this.playOverlay(step.top);                      // upper body only, over the sitting legs
     this.stepDuration = step.walk ? Infinity
       : step.hold ?? ((step.until ?? e.duration) - from) / (step.speed ?? 1);
   }
